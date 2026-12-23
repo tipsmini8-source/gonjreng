@@ -73,6 +73,7 @@ button.main{background:linear-gradient(#ffb000,#e0300a 55%,#8c0f00);font:26px 'M
 <path d="M82 45h9v20h-9zM102 45h9v20h-9z" fill="#111" stroke="#ccc"/></svg>
   <div class="lv" role="radiogroup" aria-label="Level"><label><input type="radio" name="level" value="easy"><span style="--c:#3ddc84">Easy</span></label><label><input type="radio" name="level" value="medium" checked><span style="--c:#21e6ff">Medium</span></label><label><input type="radio" name="level" value="hard"><span style="--c:#ffb000">Hard</span></label><label><input type="radio" name="level" value="extreme"><span style="--c:#ff3b6b">Extreme</span></label></div>
   <div class="card"><label for="lib">Lagu tersimpan</label><div class="row"><select id="lib"></select><button id="del">Hapus</button></div></div>
+  <div class="card"><label for="cloud">Lagu online</label><div class="row"><select id="cloud"></select><button id="reload">Muat</button></div><p id="cstat" role="status"></p><p>Lagu yang kamu upload otomatis dibagikan ke semua pemain.</p></div>
   <div class="card"><label for="file">Lagu atau file .sng</label><input type="file" id="file"><button class="main" id="playFile">Mainkan</button></div>
   <div class="card"><label for="url">Lagu dari YouTube (ikut tempo ketukanmu)</label><input id="url" type="url" placeholder="https://youtu.be/..."><button class="main" id="playYt">Muat video</button></div>
   <div class="card"><label for="off">Kalibrasi <span id="offv">0</span> ms</label><input type="range" id="off" min="-300" max="300" step="10" value="0"></div>
@@ -297,6 +298,7 @@ $('playFile').onclick=async()=>{
   try{
     const data=R?new Uint8Array(R.data).slice().buffer:f?await f.arrayBuffer():await db('readonly',st=>st.get(saved));song=R?R.name:f?f.name:saved;raw=data;
     if(f)try{await db('readwrite',st=>st.put(data,song));navigator.storage?.persist?.();$('file').value='';library(song)}catch{}
+    if(f)share(song,data);
     if(/\.sng$/i.test(song)){msg('Membuka .sng…');const lv=document.querySelector('[name=level]:checked').value;
       sng=await loadSng(data,['easy','medium','hard','extreme'].indexOf(lv),LV[lv].lanes);buf=sng.stems.map(x=>x.b).sort((a,b)=>b.duration-a.duration)[0]}
     else buf=await ac.decodeAudioData(data.slice(0));
@@ -530,6 +532,35 @@ async function room(host){
 }
 $('host').onclick=()=>room(true);$('join').onclick=()=>room(false);
 setInterval(()=>state==='play'&&vsSend({type:'score',score:S.score}),500);
+
+/* ---------- lagu online (Google Drive via Apps Script) ---------- */
+const GAS='https://script.google.com/macros/s/AKfycby6DrBNUkz-tzXcepVjVrkKArA3NeQakicjEvIdlzS0K6b_gE6oE0QJs0J7DoZD0ziP/exec'; // tempel URL Web App (…/exec) di sini
+async function online(){
+  if(!GAS)return $('cstat').textContent='Belum diatur: isi GAS di index.html.';
+  $('cstat').textContent='Memuat daftar…';
+  try{const list=await(await fetch(GAS)).json();
+    $('cloud').replaceChildren(new Option(list.length?'Pilih lagu online…':'Belum ada lagu',''),...list.map(x=>new Option(x.name,x.id)));
+    $('cstat').textContent=`${list.length} lagu tersedia.`}
+  catch{$('cstat').textContent='Gagal memuat daftar.'}
+}
+async function share(name,data){
+  if(!GAS)return;
+  if(data.byteLength>20e6)return $('cstat').textContent='Lagu di atas 20 MB tidak dibagikan.';
+  const url=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(new Blob([data]))});
+  try{const res=await(await fetch(GAS,{method:'POST',body:JSON.stringify({name,data:url.split(',')[1]})})).json();
+    if(!res.ok)throw new Error(res.error);$('cstat').textContent=`"${name}" sudah dibagikan.`;online()}
+  catch(e){$('cstat').textContent='Gagal membagikan: '+e.message}
+}
+$('cloud').onchange=async e=>{
+  const id=e.target.value;if(!id)return;const name=e.target.selectedOptions[0].text;
+  $('cstat').textContent='Mengunduh…';
+  try{const t=await(await fetch(GAS+'?id='+encodeURIComponent(id))).text();
+    const data=await(await fetch('data:application/octet-stream;base64,'+t)).arrayBuffer();
+    await db('readwrite',st=>st.put(data,name));await library(name);$('file').value='';
+    $('cstat').textContent='Siap. Tekan Mainkan.'}
+  catch{$('cstat').textContent='Gagal mengunduh lagu.'}
+};
+$('reload').onclick=online;online();
 
 </script>
 </body>
