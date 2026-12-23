@@ -58,7 +58,13 @@ button{border-color:#b8a47a;background:#1a1416}
 button.main{background:linear-gradient(#ffb000,#e0300a 55%,#8c0f00);font:26px 'Metal Mania',serif;letter-spacing:1px;text-shadow:0 2px 0 #000;box-shadow:0 5px 0 #3d0500,0 0 22px #ff4a0088}
 #hud{background:linear-gradient(#2a2225,#0b0708);border-bottom:3px solid #b8a47a}
 .row{display:flex;gap:8px}select{flex:1;min-width:0;font:inherit;padding:10px;background:#0b0708;color:#fff;border-radius:8px}
-#sp{border-color:#21e6ff;font-size:13px}#sp.ready{background:#21e6ff;color:#000;box-shadow:0 0 18px #21e6ff}
+#sp{border-color:#21e6ff;font-size:11px}#sp.ready{background:#21e6ff;color:#000;box-shadow:0 0 18px #21e6ff}
+</style>
+<style>
+html,body{position:fixed;inset:0;width:100%;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+#menu{overscroll-behavior:contain;touch-action:pan-y}
+#game,#game *{touch-action:none}
+#hud{flex:none;height:52px;white-space:nowrap;overflow:hidden}
 </style>
 </head>
 <body>
@@ -82,7 +88,7 @@ button.main{background:linear-gradient(#ffb000,#e0300a 55%,#8c0f00);font:26px 'M
   <p id="msg" role="status">Ketuk jalurnya, tahan untuk not berekor. Desktop: D F Spasi J K, Esc untuk jeda.</p>
 </div>
 <div id="game">
-  <div id="hud"><b id="score"></b><span id="opp"></span><button id="sp">JURUS 0%</button><button id="pause">Jeda</button><button id="quit">Keluar</button></div>
+  <div id="hud"><b id="score"></b><span id="opp"></span><button id="sp">STAR POWER 0%</button><button id="pause">Jeda</button><button id="quit">Keluar</button></div>
   <div id="yt"><div id="player"></div></div>
   <button id="tap" class="main"></button>
   <canvas id="c"></canvas>
@@ -106,7 +112,7 @@ async function library(sel){
 }
 function mark(){ph={};size={};const own=notes.some(n=>n.ph!==undefined);notes.forEach((n,i)=>{if(!own&&i%30>=10&&i%30<15)n.ph=i/30|0;if(n.ph!==undefined)size[n.ph]=(size[n.ph]||0)+1})}
 function jurus(){if(state==='play'&&!S.on&&S.sp>=50){S.on=true;S.text='STAR POWER!';S.at=performance.now();for(let i=0;i<L.lanes;i++)burst(i,25)}}
-function spUI(){const b=$('sp');const x=S.on?'AKTIF x2':`JURUS ${Math.round(S.sp/5)*5}%`,c=S.sp>=50&&!S.on?'ready':'';if(b.textContent!==x)b.textContent=x;if(b.className!==c)b.className=c}
+function spUI(){const b=$('sp');const x=S.on?'STAR POWER x2':`STAR POWER ${Math.round(S.sp/5)*5}%`,c=S.sp>=50&&!S.on?'ready':'';if(b.textContent!==x)b.textContent=x;if(b.className!==c)b.className=c}
 let fx=[],held={},an,freq,env=[],last=0;const ptr=new Map();
 let song='',ac,buf,src,yt,mode,L,notes=[],state='off',startAt=0,taps=[],S,flash=[],clock={t:0,p:0};
 
@@ -562,6 +568,10 @@ $('cloud').onchange=async e=>{
 };
 $('reload').onclick=online;online();
 
+/* cegah layar geser, zoom, dan memantul saat bermain */
+for(const ev of ['touchstart','touchmove','touchend'])for(const el of [cv,$('tap')])el.addEventListener(ev,e=>e.cancelable&&e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>state!=='off'&&e.cancelable&&e.preventDefault(),{passive:false});
+for(const ev of ['gesturestart','dblclick'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
 </script>
 </body>
 </html>
